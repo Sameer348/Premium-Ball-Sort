@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
+
 import '../../models/cosmetics.dart';
 import '../../services/audio/audio_service.dart';
 import '../../services/haptics/haptics_service.dart';
@@ -106,10 +108,34 @@ class _BoardWidgetState extends State<BoardWidget> with SingleTickerProviderStat
       _lastCount = n;
       _lastCapacity = cap;
       _animator.setLayout(_layout!);
+      _warmGlows(_layout!);
     }
     final l = _layout!;
     _balls.configure(radius: l.radius, dpr: dpr, skin: widget.ballSkin, symbols: widget.colorSymbols);
     _tubes.configure(size: Size(l.tubeWidth, l.tubeHeight), dpr: dpr, skin: widget.tubeSkin, tint: widget.tubeTint);
+  }
+
+  /// Bakes every glow this level can show (selection, hint, shake,
+  /// complete, end-of-level wave) one per frame right after the board
+  /// appears, so the first move / mistake / win never stalls on a blur.
+  void _warmGlows(BoardLayout l) {
+    final size = l.tubeRects.isEmpty ? Size.zero : l.tubeRects.first.size;
+    final colors = <Color>{
+      widget.accent,
+      AppColors.cyan,
+      AppColors.success,
+      AppColors.coral,
+      for (final t in widget.controller.tubes)
+        for (final b in t.balls) BallPalette.of(b),
+    }.toList();
+    void next(int i) {
+      if (!mounted || i >= colors.length || _layout != l) return;
+      if (!GlowCache.has(size, colors[i], l.ball)) GlowCache.get(size, colors[i], l.ball);
+      WidgetsBinding.instance.addPostFrameCallback((_) => next(i + 1));
+      WidgetsBinding.instance.scheduleFrame();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => next(0));
   }
 
   @override

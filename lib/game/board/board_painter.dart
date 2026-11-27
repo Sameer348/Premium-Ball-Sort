@@ -113,7 +113,7 @@ class BoardPainter extends CustomPainter {
   /// as opacity, so animating frames never run a blur on the GPU.
   void _drawGlow(Canvas canvas, Rect r, Color c, double strength, double ball) {
     if (strength <= 0) return;
-    final g = _GlowCache.get(r.size, c, ball);
+    final g = GlowCache.get(r.size, c, ball);
     _glowBlit.color = Color.fromRGBO(255, 255, 255, strength.clamp(0.0, 1.0));
     canvas.drawImageRect(
       g.image,
@@ -192,12 +192,17 @@ class BoardPainter extends CustomPainter {
 }
 
 /// Pre-blurred tube glows keyed by tube size, color and ball size.
-class _GlowCache {
-  static const double _scale = 2; // glows are soft, 2× is plenty on any screen
+class GlowCache {
+  static const double _scale = 1; // glows are soft blurs: 1× is invisible to the eye
+
+  static bool has(Size size, Color c, double ball) => _cache.containsKey(_key(size, c, ball));
+
+  static (int, int, int, int) _key(Size size, Color c, double ball) =>
+      ((size.width * 2).round(), (size.height * 2).round(), c.toARGB32(), (ball * 2).round());
   static final Map<(int, int, int, int), ({ui.Image image, double margin})> _cache = {};
 
   static ({ui.Image image, double margin}) get(Size size, Color c, double ball) {
-    final key = ((size.width * 2).round(), (size.height * 2).round(), c.toARGB32(), (ball * 2).round());
+    final key = _key(size, c, ball);
     final hit = _cache[key];
     if (hit != null) return hit;
     if (_cache.length > 48) {

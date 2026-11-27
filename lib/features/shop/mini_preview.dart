@@ -20,16 +20,6 @@ class MiniPreview extends StatefulWidget {
 }
 
 class _MiniPreviewState extends State<MiniPreview> {
-  final _balls = BallSpriteCache();
-  final _tubes = TubeRenderer();
-
-  @override
-  void dispose() {
-    _balls.dispose();
-    _tubes.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -37,15 +27,77 @@ class _MiniPreviewState extends State<MiniPreview> {
       final ball = (c.maxHeight / 4.2).clamp(8.0, 40.0).floorToDouble();
       final tw = ball * 1.22;
       final th = ball * (3 * 1.02 + 0.53);
-      _balls.configure(radius: ball / 2, dpr: dpr, skin: widget.ballSkin, symbols: false);
-      _tubes.configure(size: Size(tw, th), dpr: dpr, skin: widget.tubeSkin, tint: widget.theme.tubeTint);
+      // Baking new sprites is the expensive part: allow one
+      // new previews per frame so a whole tab never bakes in one frame.
+      final ready = _PreviewSprites.isReady(widget.ballSkin, ball / 2, widget.tubeSkin, Size(tw, th), dpr, widget.theme.tubeTint);
+      if (!ready && !_PreviewSprites.takeBudget()) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() {});
+        });
+        return const SizedBox.expand();
+      }
+      final balls = _PreviewSprites.balls(widget.ballSkin, ball / 2, dpr);
+      final tubes = _PreviewSprites.tubes(widget.tubeSkin, Size(tw, th), dpr, widget.theme.tubeTint);
+      for (final c in _MiniPainter.colors) {
+        balls.image(c);
+      }
       return RepaintBoundary(
         child: CustomPaint(
           size: Size(c.maxWidth, c.maxHeight),
-          painter: _MiniPainter(_balls, _tubes, ball, tw, th, widget.theme, widget.showBackground, widget.ballSkin, widget.tubeSkin),
+          painter: _MiniPainter(balls, tubes, ball, tw, th, widget.theme, widget.showBackground, widget.ballSkin, widget.tubeSkin),
         ),
       );
     });
+  }
+}
+
+/// Ball and tube sprites shared by every shop preview for the app's
+/// lifetime. Each card used to bake its own copies (about 7 blurred images
+/// per card), so opening the shop or switching tabs baked 60-80 images in
+/// one frame and froze for ~50 ms. Now each skin is baked once.
+class _PreviewSprites {
+  static final _balls = <(BallSkin, double, double), BallSpriteCache>{};
+  static final _tubes = <(TubeSkin, double, double, double, int), TubeRenderer>{};
+
+  static const _perFrame = 1;
+  static int _used = 0;
+  static bool _resetScheduled = false;
+
+  static bool isReady(BallSkin b, double radius, TubeSkin t, Size size, double dpr, Color tint) =>
+      _balls.containsKey((b, radius, dpr)) && _tubes.containsKey((t, size.width, size.height, dpr, tint.toARGB32()));
+
+  /// True if this frame may still bake a new preview.
+  static bool takeBudget() {
+    if (!_resetScheduled) {
+      _resetScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _used = 0;
+        _resetScheduled = false;
+      });
+    }
+    if (_used >= _perFrame) return false;
+    _used++;
+    return true;
+  }
+
+  static BallSpriteCache balls(BallSkin skin, double radius, double dpr) {
+    if (_balls.length > 40) _clear(_balls.values, _balls.clear);
+    return _balls.putIfAbsent((skin, radius, dpr), () => BallSpriteCache()..configure(radius: radius, dpr: dpr, skin: skin, symbols: false));
+  }
+
+  static TubeRenderer tubes(TubeSkin skin, Size size, double dpr, Color tint) {
+    if (_tubes.length > 40) _clear(_tubes.values, _tubes.clear);
+    return _tubes.putIfAbsent(
+      (skin, size.width, size.height, dpr, tint.toARGB32()),
+      () => TubeRenderer()..configure(size: size, dpr: dpr, skin: skin, tint: tint),
+    );
+  }
+
+  static void _clear(Iterable<dynamic> caches, void Function() clear) {
+    for (final c in caches) {
+      c.dispose();
+    }
+    clear();
   }
 }
 
@@ -58,6 +110,8 @@ class _MiniPainter extends CustomPainter {
   final bool bg;
   final BallSkin bs;
   final TubeSkin ts;
+
+  static const colors = [0, 1, 3, 4, 6];
 
   static const _content = [
     [0, 1, 1],
