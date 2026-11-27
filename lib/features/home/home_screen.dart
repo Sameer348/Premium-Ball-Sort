@@ -6,7 +6,6 @@ import '../../core/theme/app_typography.dart';
 import '../../core/theme/game_themes.dart';
 import '../../core/utils/transitions.dart';
 import '../../models/game_mode.dart';
-import '../../services/ads/admob_service.dart';
 import '../../services/ads/banner_ad_widget.dart';
 import '../../state/progress_controller.dart';
 import '../../state/settings_controller.dart';
@@ -153,8 +152,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onAchievements: () => _open(const AchievementsScreen()),
               onMap: () => _open(const LevelMapScreen()),
             ),
+            // Also reserves the system navigation bar inset when no ad shows.
             const BannerAdWidget(),
-            if (!context.select<AdMobService, bool>((a) => a.bannersAllowed)) SizedBox(height: MediaQuery.paddingOf(context).bottom),
           ]),
         ),
       ),

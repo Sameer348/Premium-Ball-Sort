@@ -61,7 +61,10 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
     final enabled = context.select<AdMobService, bool>((a) => a.bannersAllowed);
     if (enabled && !_requested) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _maybeLoad() : null);
     final ad = _ad;
-    if (!enabled || ad == null || !_loaded) return const SizedBox.shrink();
+    // Screens using the banner leave the bottom system inset to it, so even
+    // with no ad (offline, no fill, Remove Ads) keep that inset; otherwise
+    // the bottom nav slides under Android's 3-button navigation bar.
+    if (!enabled || ad == null || !_loaded) return const SafeArea(top: false, child: SizedBox.shrink());
     return SafeArea(
       top: false,
       child: SizedBox(width: ad.size.width.toDouble(), height: ad.size.height.toDouble(), child: AdWidget(ad: ad)),
