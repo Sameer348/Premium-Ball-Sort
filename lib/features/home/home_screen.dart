@@ -52,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final p = context.watch<ProgressController>();
     final v = p.value;
-    final reduce = context.select<SettingsController, bool>((s) => s.value.reduceMotion);
+    final reduce = context.select<SettingsController, bool>((s) => s.value.calmVisuals);
     final theme = GameThemeSpec.of(v.theme);
     final rewardReady = p.claimableRewardIndex != null;
     final dailyDone = p.todaysDaily.completed;

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -28,7 +29,7 @@ class BoardPainter extends CustomPainter {
   final int? Function() selected;
   final Color accent;
 
-  final Paint _glow = Paint()..style = PaintingStyle.stroke;
+  final Paint _glowBlit = Paint()..filterQuality = FilterQuality.low;
   final Paint _layer = Paint()..filterQuality = FilterQuality.medium;
   final Paint _ballPaint = Paint();
 
@@ -107,19 +108,19 @@ class BoardPainter extends CustomPainter {
     }
   }
 
+  /// Tube glow (selection, hint, completion, shake). The blur is baked once
+  /// per tube size and color into [_GlowCache] and drawn with the strength
+  /// as opacity, so animating frames never run a blur on the GPU.
   void _drawGlow(Canvas canvas, Rect r, Color c, double strength, double ball) {
     if (strength <= 0) return;
-    final path = TubeRenderer.shape(r.inflate(1.5));
-    _glow
-      ..color = c.withValues(alpha: (0.55 * strength).clamp(0.0, 1.0))
-      ..strokeWidth = ball * 0.16
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, ball * 0.18);
-    canvas.drawPath(path, _glow);
-    _glow
-      ..maskFilter = null
-      ..strokeWidth = 1.6
-      ..color = c.withValues(alpha: (0.8 * strength).clamp(0.0, 1.0));
-    canvas.drawPath(path, _glow);
+    final g = _GlowCache.get(r.size, c, ball);
+    _glowBlit.color = Color.fromRGBO(255, 255, 255, strength.clamp(0.0, 1.0));
+    canvas.drawImageRect(
+      g.image,
+      Rect.fromLTWH(0, 0, g.image.width.toDouble(), g.image.height.toDouble()),
+      Rect.fromLTWH(r.left - g.margin, r.top - g.margin, r.width + g.margin * 2, r.height + g.margin * 2),
+      _glowBlit,
+    );
   }
 
   void _drawCheck(Canvas canvas, Rect r, double glow, double ball) {
@@ -188,4 +189,47 @@ class BoardPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant BoardPainter old) =>
       old.animator != animator || old.balls != balls || old.tubeRenderer != tubeRenderer || old.accent != accent;
+}
+
+/// Pre-blurred tube glows keyed by tube size, color and ball size.
+class _GlowCache {
+  static const double _scale = 2; // glows are soft, 2× is plenty on any screen
+  static final Map<(int, int, int, int), ({ui.Image image, double margin})> _cache = {};
+
+  static ({ui.Image image, double margin}) get(Size size, Color c, double ball) {
+    final key = ((size.width * 2).round(), (size.height * 2).round(), c.toARGB32(), (ball * 2).round());
+    final hit = _cache[key];
+    if (hit != null) return hit;
+    if (_cache.length > 48) {
+      for (final v in _cache.values) {
+        v.image.dispose();
+      }
+      _cache.clear();
+    }
+    final margin = (ball * 0.18 * 3 + ball * 0.16).ceilToDouble();
+    final w = ((size.width + margin * 2) * _scale).ceil();
+    final h = ((size.height + margin * 2) * _scale).ceil();
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec)..scale(_scale);
+    final path = TubeRenderer.shape(Rect.fromLTWH(margin, margin, size.width, size.height).inflate(1.5));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = c.withValues(alpha: 0.55)
+        ..strokeWidth = ball * 0.16
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, ball * 0.18),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = c.withValues(alpha: 0.8)
+        ..strokeWidth = 1.6,
+    );
+    final pic = rec.endRecording();
+    final entry = (image: pic.toImageSync(w, h), margin: margin);
+    pic.dispose();
+    return _cache[key] = entry;
+  }
 }

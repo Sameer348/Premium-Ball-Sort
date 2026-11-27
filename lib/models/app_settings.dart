@@ -21,6 +21,10 @@ class AppSettings {
   final bool colorSymbols;
   final GraphicsQuality graphics;
 
+  /// Skip purely decorative motion and effects (drifting orbs, pulsing
+  /// buttons, glow blurs). Gameplay animations are unaffected.
+  bool get calmVisuals => reduceMotion || graphics == GraphicsQuality.low;
+
   AppSettings copyWith({
     bool? music,
     bool? sfx,

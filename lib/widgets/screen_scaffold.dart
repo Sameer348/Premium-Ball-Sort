@@ -25,7 +25,7 @@ class ScreenScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = GameThemeSpec.of(context.select<ProgressController, ThemeId>((p) => p.value.theme));
-    final reduce = context.select<SettingsController, bool>((s) => s.value.reduceMotion);
+    final reduce = context.select<SettingsController, bool>((s) => s.value.calmVisuals);
     return Scaffold(
       body: AnimatedBackground(
         theme: theme,
