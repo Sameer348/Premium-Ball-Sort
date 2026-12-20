@@ -4,7 +4,7 @@
 | | |
 |---|---|
 | App name (both stores) | **Sort Sphere: Ball Sort Puzzle** (29 chars, fits Play's and Apple's 30) |
-| Android package | `com.sortsphere.sort_sphere` |
+| Android package | `com.ballsortpuzzle.colorsort.sortsphere` |
 | iOS bundle ID | `com.sortsphere.sortSphere` |
 | Version | 1.0.0 (build 1), from `pubspec.yaml` |
 | Devices | Phones only, portrait. iOS is iPhone-only. |
@@ -95,10 +95,17 @@ The app shows Apple's App Tracking Transparency prompt once, after the consent f
 - **Data Linked to You:** none.
 - **Data Not Linked to You:** Usage Data (Advertising Data, Product Interaction), Location (Coarse), Diagnostics (Crash Data, Performance Data, Other Diagnostic Data). None of these are used for tracking.
 
-## Required URLs (you host these)
-- **Privacy policy URL:** required on both stores because the app shows ads. It must mention Google AdMob and the advertising ID. The in-app privacy text is in `lib/core/constants/app_info.dart`.
-- **Support email** (both stores) and **Support URL** (App Store).
+## Required URLs
+- **Privacy policy URL:** https://sameer348.github.io/Premium-Ball-Sort/privacy-policy.html (source: `docs/privacy-policy.html`, served by GitHub Pages from `main` › `/docs`).
+- **Support email:** jaanzunair18@gmail.com
 - **Marketing URL:** optional.
+
+## Google Play release (Android)
+- Package: `com.ballsortpuzzle.colorsort.sortsphere` (can't change after the first upload).
+- Upload key: `~/sort-sphere-upload.jks`, alias `upload`. Backup with `key.properties`: `~/Documents/SortSphereKeystoreBackup/`. Never commit either.
+- Upload certificate SHA-256: `53:D1:DE:7F:F4:B4:14:20:69:F8:21:16:DC:6C:88:98:7B:43:56:89:04:63:67:8D:85:42:3A:6A:4E:05:B7:CD`
+- Build: `flutter build appbundle --release` → `build/app/outputs/bundle/release/app-release.aab`. Enrol in Play App Signing when you upload it.
+- Store listing: app name, short and full description above; category Game › Puzzle; graphics in `branding/` and `google_play/`.
 
 ## Assets in this folder
 | File | Use |
